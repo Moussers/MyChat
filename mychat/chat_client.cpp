@@ -73,6 +73,7 @@ INT classModUserInfo(HWND hWnd, INT idx);
 INT registrationInfo(SOCKET listenSock);
 INT connectToServ();
 INT disconnectFromServ(SOCKET listenSock);
+CHAR* getNumPhoneByID(INT ID);
 //Точка входа APIENTRY
 //APIENTRY - это как и CALLBACK, фукнция обратного вызова
 INT APIENTRY wWinMain(_In_ HINSTANCE hInstance,
@@ -1572,7 +1573,6 @@ INT getUrl(CHAR* recvBuf)
         return 0;
     }
     if (!strcmp(command, "AUTHORIZATION"))
-        //"EXIST/AUTHORIZATION"
     {
         return 1;
     }
@@ -1589,7 +1589,7 @@ INT getUrl(CHAR* recvBuf)
     {
         return 3;
     }
-    if (!strcmp(command, "MESSAGES_IS_NOT")) 
+    if (!strcmp(command, "MESSAGES_IS_NOT") || !strcmp(command, "EXISTS"))
     {
         return -1;
     }
@@ -1597,14 +1597,18 @@ INT getUrl(CHAR* recvBuf)
     {
         return 4;
     }
-    if (!strcmp(command, "EXISTS")) 
+    if (!strcmp(command, "SENDING_LAST_MESSAGE")) 
     {
-        return -1;
+        return 5;
+    }
+    if (!strcmp(command, "IS_LAST_MESSAGE")) 
+    {
+        return 6;
     }
     return -1;
 }
 
-INT insertDataToDb(CHAR* id, CHAR* nickname, CHAR* numPhone, CHAR* email) 
+INT insertUserDataToLocalDB(CHAR* id, CHAR* nickname, CHAR* numPhone, CHAR* email) 
 {
     sqlite3* db;
     INT res = sqlite3_open("DatabaseMessanger.db", &db);
@@ -1678,7 +1682,7 @@ INT insertServDataToDB(CHAR* recvBuf)
         getStringFromArr(i, k, recvBuf, nickname);
         getStringFromArr(i, k, recvBuf, numPhone);
         getStringFromArr(i, k, recvBuf, email);
-        insertDataToDb(id, nickname, numPhone, email);
+        insertUserDataToLocalDB(id, nickname, numPhone, email);
     }
     return 0;
 }
@@ -1748,7 +1752,7 @@ BOOL insertDataToLocalDB(CHAR* recvBuf)
     INT k = 0;
     while (recvBuf[i++] != '*');
     getStringFromArr(i, k, recvBuf, senderPhone);
-    sender.setNumberPhone(senderPhone);
+    //sender.setNumberPhone(senderPhone);
     CHAR command[SIZE]{}; 
     sqlite3_stmt* stmt;
     i = 0;
@@ -1902,6 +1906,28 @@ INT recievedData(SOCKET clientSocket)
         break;
         case IDS_WAS_VERIFICATED:
             return 0;
+        case IDS_INSERT_LAST_MESSAGE:
+        {
+            if (!insertDataToLocalDB(recvBuf)) 
+            {
+                return 0;
+            }
+        }
+        break;
+        case IDS_SHOW_LAST_MESSAGE: 
+        {
+            INT i = 0;
+            INT k = 0;
+            CONST INT SIZEID = 512;
+            CHAR chSenderID[SIZEID]{};
+            CHAR chSenderPhone[SIZE]{};
+            while (recvBuf[i++] == '*');
+            getStringFromArr(i, k, recvBuf, chSenderID);
+            INT ID = atoi(chSenderID);
+            strcpy_s(chSenderPhone, getNumPhoneByID(ID));
+            sender.setNumberPhone(chSenderPhone);
+        }
+        break;
         default: 
             return 1;
         }       
@@ -3053,21 +3079,15 @@ INT sendMesToServ(HWND hWnd, INT id)
     return 0;
 }
 
-BOOL getLastMsgFromServ(SOCKET lSocket, INT lstMsgID, INT userID)
+BOOL getLastMsgFromServ(SOCKET lSocket, INT lstMsgID)
 {
     CONST INT SIZE = 1024;
     CONST INT SIZEID = 512;
-    WCHAR wcUserID[SIZEID]{};
     WCHAR wcMsgID[SIZEID]{};
-    CHAR chUserID[SIZEID]{};
     CHAR chMsgID[SIZEID]{};
-    wsprintf(wcUserID, L"%d", userID);
     wsprintf(wcMsgID, L"%d", lstMsgID);
-    WideCharToMultiByte(codePage, 0, wcUserID, wcslen(wcUserID), chUserID, SIZEID, NULL, NULL);
     WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID), chMsgID, SIZEID, NULL, NULL);
     CHAR request[SIZE]{};
-    strcpy_s(request, chUserID);
-    strcat_s(request, ";");
     strcat_s(request, chMsgID);
     strcat_s(request, "/GET_LAST_MESSAGE");
     INT iResult = send(lSocket, request, strlen(request) + 1, 0);
@@ -3145,14 +3165,15 @@ BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd)
             }
             else 
             {
-                if (!getLastMsgFromServ(lSocket, count, id))
+                if (!getLastMsgFromServ(lSocket, count))
                 {
                     sqlite3_finalize(stmt);
                     return FALSE;
                 }
                 sqlite3_finalize(stmt);
                 sqlite3_close(db);
-                //recievedData(lSocket);
+                recievedData(lSocket);
+                showMessages(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES));
             }
         }
     }
@@ -3245,37 +3266,37 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
                 accountSearch(GetDlgItem(hWnd, IDR_SEARCH_FIELD), GetDlgItem(hWnd, IDM_MAIN_USER_LIST));
             break;
             }
-            }
-            INT wmId = LOWORD(wParam);
-            switch (wmId)
-            {
-            case IDB_ABOUT_PROGRAM:
-                CreatingAuthorWindow(hWnd);
-            break;
-            case IDB_EXIT:
-                DestroyWindow(hWnd);
-            break;
-            case IDB_ADD_USER:
-                addUser();
-            if (updateList(GetDlgItem(hWnd, IDM_MAIN_USER_LIST)) == 1) 
+        }
+        switch (LOWORD(wParam))
+        {
+        case IDB_ABOUT_PROGRAM:
+            CreatingAuthorWindow(hWnd);
+        break;
+        case IDB_EXIT:
+            DestroyWindow(hWnd);
+        break;
+        case IDB_ADD_USER:
+            addUser();
+        if (updateList(GetDlgItem(hWnd, IDM_MAIN_USER_LIST)) == 1) 
+        {
+            return 1;
+        }
+        break;
+        case IDB_SEND_MES: 
+        {
+            sendMesToServ(hWnd, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
+            recievedData(listenSock);
+            showMessages(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES));
+        }
+        break;
+        case IDB_REGISTER_REGIST:
+        {
+            WCHAR wcPhone[USERSIZE];
+            CHAR buffer[USERSIZE];
+            if (connectToServ()) 
             {
                 return 1;
             }
-            break;
-            case IDB_SEND_MES: 
-            {
-                sendMesToServ(hWnd, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
-                recievedData(listenSock);
-            }
-            break;
-            case IDB_REGISTER_REGIST:
-            {
-                WCHAR wcPhone[USERSIZE];
-                CHAR buffer[USERSIZE];
-                if (connectToServ()) 
-                {
-                    return 1;
-                }
             GetWindowText(GetDlgItem(hWnd, IDR_REGISTRATION_PHONE), wcPhone, USERSIZE);
             WideCharToMultiByte(codePage, 0, wcPhone, wcslen(wcPhone) + 1, buffer, USERSIZE, NULL, NULL);
             if (checkingNumberPhone(buffer) == 1)
