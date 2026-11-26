@@ -1752,7 +1752,7 @@ BOOL insertDataToLocalDB(CHAR* recvBuf)
     INT k = 0;
     while (recvBuf[i++] != '*');
     getStringFromArr(i, k, recvBuf, senderPhone);
-    //sender.setNumberPhone(senderPhone);
+    sender.setNumberPhone(senderPhone);
     CHAR command[SIZE]{}; 
     sqlite3_stmt* stmt;
     i = 0;
@@ -1817,15 +1817,6 @@ BOOL showMessages(HWND hwList)
     CHAR senderPhone[SIZE]{};
     strcpy_s(recipPhone, userInfo.numberPhone());
     strcpy_s(senderPhone, sender.numberPhone());
-    //INT i = 0;
-    //INT k = 0;
-    //while (recvBuf[i++] != '*');
-    //getStringFromArr(i, k, recvBuf, senderPhone);
-    /*CHAR command[SIZE] = "SELECT text_field FROM messages WHERE sender = (SELECT contact_id FROM contacts WHERE phone = '";
-    strcat_s(command, senderPhone);
-    strcat_s(command, "' AND recipient = (SELECT user_id FROM users WHERE phone = ");
-    strcat_s(command, recipPhone);
-    strcat_s(command, "));");*/
     CHAR command[SIZE] = "SELECT text_field FROM messages as m INNER JOIN contacts as cont ON m.sender = cont.contact_id AND cont.phone = '";
     strcat_s(command, senderPhone);
     strcat_s(command, "' INNER JOIN users AS u ON m.recipient = u.user_id AND u.phone = '");
@@ -1838,8 +1829,8 @@ BOOL showMessages(HWND hwList)
         while((nextRow = sqlite3_step(stmt)) == SQLITE_ROW)
         {
             const char* lstMsg = reinterpret_cast<const char*> (sqlite3_column_text(stmt, 0));
-            //const char - неизменяемый текст (char массив), const показывает что строку нельзя менять 
-            //или перезаписывать
+            //const char - неизменяемый текст (char массив), const показывает что строку нельзя поменять 
+            //или перезаписать
             WCHAR wcLstMsg[SIZE]{};
             MultiByteToWideChar(codePage, 0, lstMsg, strlen(lstMsg)+1, wcLstMsg, SIZE);
             WCHAR toList[SIZE]{};
@@ -1919,12 +1910,14 @@ INT recievedData(SOCKET clientSocket)
             INT i = 0;
             INT k = 0;
             CONST INT SIZEID = 512;
-            CHAR chSenderID[SIZEID]{};
             CHAR chSenderPhone[SIZE]{};
-            while (recvBuf[i++] == '*');
-            getStringFromArr(i, k, recvBuf, chSenderID);
-            INT ID = atoi(chSenderID);
-            strcpy_s(chSenderPhone, getNumPhoneByID(ID));
+            //while (recvBuf[i++] == '*'){};
+            //Происходит лишняя итерация, и поэтому теряется первая цифра номера телефона
+            while (recvBuf[i] == '*') 
+            { 
+                i++;
+            }
+            getStringFromArr(i, k, recvBuf, chSenderPhone);
             sender.setNumberPhone(chSenderPhone);
         }
         break;
@@ -3079,16 +3072,25 @@ INT sendMesToServ(HWND hWnd, INT id)
     return 0;
 }
 
-BOOL getLastMsgFromServ(SOCKET lSocket, INT lstMsgID)
+BOOL getLastMsgFromServ(SOCKET lSocket, INT lstMsgID, INT senderID)
 {
     CONST INT SIZE = 1024;
     CONST INT SIZEID = 512;
     WCHAR wcMsgID[SIZEID]{};
+    WCHAR wcSender[SIZEID]{};
     CHAR chMsgID[SIZEID]{};
+    CHAR chRecipPhone[SIZEID]{};
+    CHAR chSenderPhone[SIZEID]{};
     wsprintf(wcMsgID, L"%d", lstMsgID);
+    strcpy_s(chSenderPhone, getNumPhoneByID(senderID));
+    strcpy_s(chRecipPhone, userInfo.numberPhone());
     WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID), chMsgID, SIZEID, NULL, NULL);
     CHAR request[SIZE]{};
     strcat_s(request, chMsgID);
+    strcat_s(request, ";");
+    strcat_s(request, chRecipPhone);
+    strcat_s(request, ";");
+    strcat_s(request, chSenderPhone);
     strcat_s(request, "/GET_LAST_MESSAGE");
     INT iResult = send(lSocket, request, strlen(request) + 1, 0);
     if (iResult == INVALID_SOCKET) 
@@ -3165,7 +3167,7 @@ BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd)
             }
             else 
             {
-                if (!getLastMsgFromServ(lSocket, count))
+                if (!getLastMsgFromServ(lSocket, count, id))
                 {
                     sqlite3_finalize(stmt);
                     return FALSE;

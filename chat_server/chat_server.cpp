@@ -328,7 +328,6 @@ int checkTables(HWND log)
         //Выводим сообщение об ошибке
         CONST INT SIZE = 1024;
         WCHAR str[SIZE];
-        //const char* err = ex.what();
         MultiByteToWideChar(1251, 0, ex.what(), strlen(ex.what()) + 1, str, SIZE);
         //ex.what() - возвращает строку с ошибкой.
         std::wstring n_str = str;
@@ -1069,10 +1068,14 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
         mysqlConnect();
     }
     const int SIZEID = 512;
+    char chRecipPhone[SIZEID]{};
+    char chSenderPhone[SIZEID]{};
     char chMsgID[SIZEID]{};
     int i = 0;
     int k = 0;
     getSubDataFromStr(recievedData, chMsgID, i, k);
+    getSubDataFromStr(recievedData, chRecipPhone, i, k);
+    getSubDataFromStr(recievedData, chSenderPhone, i, k);
     try 
     {
         std::string command = "SELECT COUNT(*) FROM `messages`;";
@@ -1088,7 +1091,12 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
         {
             delete stmt;
             delete res;
-            command = "SELECT text_field, recipient FROM `messages`;";
+            command = "SELECT text_field FROM `messages` AS m INNER JOIN users AS us1 ON (m.recipient = us1.user_id OR m.sender = us1.user_id)" 
+                " INNER JOIN users AS us2 ON (m.sender = us2.user_id OR m.recipient = us2.user_id)"
+                " WHERE us1.user_id!=us2.user_id AND us1.number_phone = ";
+            command += chRecipPhone;
+            command += " AND us2.number_phone = ";
+            command += chSenderPhone;
             stmt = connection->createStatement();
             res = stmt->executeQuery(command);
             for (int i = 0; i < msgID; i++) 
@@ -1102,8 +1110,7 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
                 message += ";";
             }
             message += "*";
-            std::string recip = res->getString("recipient");
-            message += std::to_string(getNumPhoneByID(recip));
+            message += chSenderPhone;
             message += "/SENDING_LAST_MESSAGE";
             int iResult = send(*lSocket, message.c_str(), strlen(message.c_str()) + 1, 0);
             if (iResult == INVALID_SOCKET) 
@@ -1117,10 +1124,8 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
         }
         else 
         {
-            
-            message = "*";
-            std::string recip = res->getString("recipient");
-            message += std::to_string(getNumPhoneByID(recip));
+            message += "*";
+            message += chSenderPhone;
             message += "/IS_LAST_MESSAGE";
             int iResult = send(*lSocket, message.c_str(), strlen(message.c_str()) + 1, 0);
             if (iResult == INVALID_SOCKET) 
@@ -1128,7 +1133,7 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
                 delete stmt;
                 delete res;
                 connection->close();
-                appendToLog(logHWND, L"Ошибка отправки последних сообщений.");
+                appendToLog(logHWND, L"Ошибка отправки последнего сообщения.");
                 return false;
             }
             delete stmt;
@@ -1142,6 +1147,13 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
         MultiByteToWideChar(codePage, 0, ex.what(), strlen(ex.what()) + 1, errors, SIZE);
         appendToLog(logHWND, errors);
         connection->close();
+        std::string response = "/SEND_MESSAGE_FAILED";
+        int iResult = send(*lSocket, response.c_str(), strlen(response.c_str()) + 1, 0);
+        if (iResult == INVALID_SOCKET) 
+        {
+            appendToLog(logHWND, L"Ошибка отправки сообщения об ошибке клиенту");
+            return false;
+        }
         return false;
     }
 }
