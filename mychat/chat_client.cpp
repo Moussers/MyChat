@@ -3138,7 +3138,7 @@ BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd)
     }
     if (id == -1)
     {
-        /*MessageBox(NULL, L"Пользователь не найден", MB_OK | MB_ICONERROR);*/
+        //MessageBox(NULL, L"Пользователь не найден", L"Ошибка",  MB_OK | MB_ICONERROR);
         return FALSE;
     }
     CONST INT SIZE = 2000;
@@ -3252,11 +3252,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         //MK_LBUTTON - define, или же константа для обработки нажатия левой кнопки мыши 
         //LOWORD(wParam) - берёт два нижних байта и сравнивает с номером (id) HMENU Listbox
         {
-            if (getLocalMSG(listenSock, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0), hWnd)) 
-            {
-
-            }
-        };
+            getLocalMSG(listenSock, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0), hWnd);
+        }
         WORD notificationCode = HIWORD(wParam);
         //WORD - unsigned short
         WORD controlID = LOWORD(wParam);
@@ -3288,7 +3285,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         {
             sendMesToServ(hWnd, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
             recievedData(listenSock);
-            showMessages(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES));
+            if (!getLocalMSG(listenSock, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0), hWnd)) 
+            {
+                return FALSE;
+            }
+            //showMessages(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES));
         }
         break;
         case IDB_REGISTER_REGIST:

@@ -111,8 +111,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 	ShowWindow(hMainWnd, SW_SHOWDEFAULT);
     UpdateWindow(hMainWnd);
     mysqlConnect();
-    checkTables(GetDlgItem(hMainWnd, IDM_MAIN_MENU_LOG_FIELD));
     startServer(logHWND);
+    checkTables(GetDlgItem(hMainWnd, IDM_MAIN_MENU_LOG_FIELD));
 	MSG msg;
 	while (IsWindow(hMainWnd)) 
 	{
@@ -244,32 +244,45 @@ int checkTables(HWND log)
 {
     try {
         if (connection->isClosed())
-        //Метод isClosed() не пингует сервер, чтобы определить, доступен ли он. Согласно спецификации JDBC,
-        //он возвращает true только в том случае, если для соединения был вызван метод closed().
+            //Метод isClosed() не пингует сервер, чтобы определить, доступен ли он. Согласно спецификации JDBC,
+            //он возвращает true только в том случае, если для соединения был вызван метод closed().
         {
             mysqlConnect();
         }
         sql::Statement* stmt = connection->createStatement();       /*CreateStatement - создание объекта Statement для дальнейших запросов*/
-        std::string sql_ex = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema ='serv_db' AND table_name='groups';";
-        sql::ResultSet* res = stmt->executeQuery(sql_ex);
+        std::string sql_exec = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema ='serv_db' AND table_name='groups';";
+        //table_schema - отвечает за название базы данных
+        //table_name - отвечает за название таблицы
+        sql::ResultSet* res = stmt->executeQuery(sql_exec);
         res->next();    /*переход на следующую строку*/
-                        /*sql.ResultSet перемещает курсор на одну строку вперед от его текущего положения в объекте ResultSet. В основном*/
-                        /*он используется для перебора строк, возвращаемых SQL - запросом.*/
+        /*sql.ResultSet перемещает курсор на одну строку вперед от его текущего положения в объекте ResultSet. В основном*/
+        /*он используется для перебора строк, возвращаемых SQL - запросом.*/
         int count = res->getInt(1);     /*1 - выбрать из первой колонки количество таблиц*/
         if (!count)
         {
-            appendToLog(log, L"Таблицы не былы созданы! Создаём новые таблицы.");
+            appendToLog(log, L"Таблица группа не была создана! Создаём новую таблицу.");
             std::string createGroups = "CREATE TABLE `groups` ("
                 "group_id INT AUTO_INCREMENT PRIMARY KEY NOT NULL,"
                 "group_name TEXT NOT NULL);";
             if (stmt->execute(createGroups))
             //if(stmt->execute(createTable) == true)
             {
-                appendToLog(log, L"Ошибка пр создании таблицы группы!");
+                appendToLog(log, L"Ошибка при создании таблицы групп!");
+                delete res;
                 delete stmt;
                 //stmt - удаляем stmt чтобы осовдодить ресурсы. 
                 return 1;
             }
+            appendToLog(log, L"Таблица групп была успешно создана!");
+        }
+        delete res;
+        sql_exec = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='serv_db' AND table_name = 'users';";
+        res = stmt->executeQuery(sql_exec);
+        res->next();
+        count = res->getInt(1);
+        if (!count)
+        {
+            appendToLog(logHWND, L"Таблица пользователей не создана. Создаём новую таблицу.");
             std::string createUsers = "Create TABLE `users`("
                 "user_id INT PRIMARY KEY NOT NULL,"
                 "first_name varchar(256) NOT NULL,"
@@ -281,12 +294,23 @@ int checkTables(HWND log)
                 "path_icon TEXT,"
                 "BIO TEXT NULL,"
                 "last_login DATETIME NULL);";
-            if (stmt->execute(createUsers)) 
+            if (stmt->execute(createUsers))
             {
-                appendToLog(log, L"Ошибка пр создании таблицы юзер!");
+                appendToLog(log, L"Ошибка при создании таблицы пользователей!");
+                delete res;
                 delete stmt;
                 return 1;
             }
+            appendToLog(log, L"Таблица пользователей была успешно создана!");
+        }
+        delete res;
+        sql_exec = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='serv_db' AND table_name = 'messages'";
+        res = stmt->executeQuery(sql_exec);
+        res->next();
+        count = res->getInt(1);
+        if (!count)
+        {
+            appendToLog(logHWND, L"Таблица сообщений не была создана! Создаём новую таблицу.");
             std::string createMessages = "Create TABLE `messages`("
                 "message_id INT PRIMARY KEY NOT NULL,"
                 "text_field TEXT NOT NULL,"
@@ -294,15 +318,27 @@ int checkTables(HWND log)
                 "sender INT,"
                 "`group` INT,"
                 "recipient INT,"
+                "message_is_removed BOOL,"
                 "FOREIGN KEY (sender) REFERENCES `users`(user_id),"
                 "FOREIGN KEY (recipient) REFERENCES users(user_id),"
                 "FOREIGN KEY (`group`) REFERENCES `groups`(group_id));";
             if (stmt->execute(createMessages))
             {
-                appendToLog(log, L"Ошибка при создание таблицы сообщение!");
+                appendToLog(log, L"Ошибка при создание таблицы сообщений!");
+                delete res;
                 delete stmt;
                 return 1;
             }
+            appendToLog(log, L"Таблица сообщений была успешно создана!");
+        }
+        delete res;
+        sql_exec = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema ='serv_db' AND table_name = 'contacts'";
+        res = stmt->executeQuery(sql_exec);
+        res->next();
+        count = res->getInt(1);
+        if (!count)
+        {
+            appendToLog(logHWND, L"Таблица контактов не была создана! Создаём новую таблицу.");
             std::string createContactList = "Create Table `contacts`("
                 "contact_id INT PRIMARY KEY NOT NULL,"
                 "first_name VARCHAR(256),"
@@ -310,14 +346,17 @@ int checkTables(HWND log)
                 "number_phone BIGINT NOT NULL,"
                 "email TEXT NULL,"
                 "icon BINARY NULL);";
-                "last_login DATETIME NULL);";
+            "last_login DATETIME NULL);";
             if (stmt->execute(createContactList))
             {
-                appendToLog(log, L"Ошибка создания таблицы group");
+                appendToLog(log, L"Ошибка создания таблицы контактов!");
+                delete res;
                 delete stmt;
                 return 1;
             }
+            appendToLog(log, L"Таблица контактов была успешно создана!");
         }
+        delete res;
         delete stmt;
         connection->close();
         //закрываем соединение;
