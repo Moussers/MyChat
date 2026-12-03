@@ -57,7 +57,6 @@ INT recievedRegData(CHAR* recvBuf);
 INT addUser();
 INT deleteUser(INT idx);
 INT sendEntryToServ(SOCKET lSocket, HWND hWnd);
-INT recievedData(SOCKET clientSocket);
 CHAR* checkPlusInPhone(const char* numPhone);
 BOOL insertMainUser();
 BOOL checkingData(CHAR* chDay, CHAR* chMonth);
@@ -630,9 +629,9 @@ INT modifyUserInfo(HWND hWnd)
     return 0;
 }
 
-INT deleteUser(INT idx) 
+INT deleteUser(INT idxU) 
 {
-    if (idx == -1) 
+    if (idxU == -1)
     {
         return 1;
     }
@@ -644,19 +643,19 @@ INT deleteUser(INT idx)
         sqlite3_close(db);
         return 1;
     }
-    const char* selectIdUser = "SELECT contact_id FROM contacts LIMIT 1 OFFSET ";
-    //OFFSET - сдвиг по таблицам
+    //const char* selectIdUser = "SELECT contact_id FROM contacts LIMIT 1 OFFSET ";
+    CONST INT SIZE = 1500;
+    CHAR command[SIZE] = "SELECT contact_id FROM contacts LIMIT 1 OFFSET ";
+    //OFFSET - сдвиг по таблицам;
     //LIMIT - выбирает количество id равное количеству записей. В данном пример только 
-    //1 id, из одной записи.
+    //один id, из одной записи.
     //прочитать про reinterpret_cast
-    CONST INT SIZE = 2000;
-    CHAR command[SIZE];
-    strcpy_s(command, selectIdUser);
+    //strcpy_s(command, selectIdUser);
     CONST INT BUFSIZE = 200;
-    WCHAR wchBuffer[BUFSIZE];
+    WCHAR wcBuffer[BUFSIZE];
     CHAR buffer[BUFSIZE];
-    wsprintf(wchBuffer, L"%d\0", idx);
-    WideCharToMultiByte(codePage, 0, wchBuffer, BUFSIZE + 1, buffer, BUFSIZE, NULL, NULL);
+    wsprintf(wcBuffer, L"%d\0", idxU);
+    WideCharToMultiByte(codePage, 0, wcBuffer, BUFSIZE + 1, buffer, BUFSIZE, NULL, NULL);
     strcat_s(command, buffer);
     strcat_s(command, ";");
     sqlite3_stmt* stmt;
@@ -667,10 +666,10 @@ INT deleteUser(INT idx)
         {
             INT id = sqlite3_column_int(stmt, 0);
             //Второй аргумент номер колонки из которой берём значение;
-            const char* delReq = "DELETE FROM contacts WHERE contact_id = ";
-            strcpy_s(command, delReq);
-            wsprintf(wchBuffer, L"%d\0", id);
-            WideCharToMultiByte(codePage, 0, wchBuffer, BUFSIZE + 1, buffer, BUFSIZE, NULL, NULL);
+            //const char* delReq = "DELETE FROM contacts WHERE contact_id = ";
+            strcpy_s(command, "DELETE FROM contacts WHERE contact_id = ");
+            wsprintf(wcBuffer, L"%d\0", id);
+            WideCharToMultiByte(codePage, 0, wcBuffer, BUFSIZE + 1, buffer, BUFSIZE, NULL, NULL);
             strcat_s(command, buffer);
             strcat_s(command, ";");
             char* errorMsg = NULL;
@@ -1298,7 +1297,7 @@ INT checkTables()
         //sqlite3_step - двигаемся по записям из таблицы вынимая, каждую запись
         if (curRow == SQLITE_ROW)
             //SQLITE_ROW - идентификатор строки
-            //Если int перменная получает значение sqlite_row, то это значит строка найденна
+            //Если int переменная получает значение sqlite_row, то это значит строка найденна
         {
             INT countRows = sqlite3_column_int(stmt, 0);
             //sqlite3_column_int - выводит текущий индекс колонки
@@ -3125,8 +3124,71 @@ BOOL getMsgFromServ(SOCKET lSocket, INT msgID, INT userID)
     }
     return TRUE;
 }
+BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxU) 
+{
+    sqlite3* db;
+    INT res = sqlite3_open("DatabaseMessanger.db", &db);
+    if (res) 
+    {
+        MessageBox(NULL, L"Ошибка подключения к базе данных", L"Ошибка", MB_OK | MB_ICONERROR);
+        sqlite3_close(db);
+        return FALSE;
+    }
+    CONST INT SIZE = 1500;
+    CONST INT SIZEID = 512;
+    sqlite3_stmt* stmt;
+    WCHAR wcMsgID[SIZEID]{};
+    WCHAR wcUserID[SIZEID]{};
+    CHAR chUserID[SIZEID]{};
+    CHAR chMsgID[SIZEID]{};
+    CHAR command[SIZE] = "SELECT message_id FROM messages LIMIT 1 OFFSET ";
+    wsprintf(wcMsgID, L"%d\0", idxM);
+    WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID) + 1, chMsgID, SIZEID, NULL, NULL);
+    strcat_s(command, chMsgID);
+    if (sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
+    {
+        INT nextRow = sqlite3_step(stmt);
+        if (nextRow == SQLITE_ROW) 
+        {
+            INT msgID = sqlite3_column_int(stmt,0);
+            wprintf(wcMsgID, L"%d\0", msgID);
+            WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID) + 1, chMsgID, SIZEID, NULL, NULL);
+            strcpy_s(command, "SELECT user_id FROM users LIMIT 1 OFFSET ");
+            wprintf(wcUserID, idxU);
+            WideCharToMultiByte(codePage, 0, wcUserID, wcslen(wcUserID) + 1, chUserID, SIZEID, NULL, NULL);
+            strcat_s(command, chUserID);
+            if (sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
+            {
+                nextRow = sqlite3_step(stmt);
+                if (nextRow == SQLITE_ROW) 
+                {
+                    INT userID = sqlite3_column_int(stmt, 0);
+                    wsprintf(wcUserID, L"%d\0", userID);
+                    WideCharToMultiByte(codePage, 0, wcUserID, wcslen(wcUserID) + 1, chUserID, SIZEID, NULL, NULL);
+                    CHAR request[SIZE]{};
+                    strcpy_s(request, chUserID);
+                    strcat_s(request, ";");
+                    strcat_s(request, chMsgID);
+                    strcat_s(request, ";");
+                    strcat_s(request, "/REMOVE_MESSAGE");
+                    INT iResult = send(lSocket, request, strlen(request) + 1, NULL);
+                    if (iResult == INVALID_SOCKET) 
+                    {
+                        MessageBox(NULL, L"Ошибка отправки запроса на\nудаление сообщения!", L"Ошибка", MB_OK | MB_ICONERROR);
+                        sqlite3_finalize(stmt);
+                        sqlite3_close(db);
+                        return FALSE;
+                    }
+                    recievedData(lSocket);
+                }
+            }
+        }
+    }
+    sqlite3_close(db);
+    return FALSE;
+}
 
-BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd) 
+BOOL getLocalMSG(SOCKET lSocket, INT idxM, HWND hWnd) 
 {
     sqlite3* db;
     INT res = sqlite3_open("DatabaseMessanger.db", &db);
@@ -3136,7 +3198,7 @@ BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd)
         sqlite3_close(db);
         return FALSE;
     }
-    if (id == -1)
+    if (idxM == -1)
     {
         //MessageBox(NULL, L"Пользователь не найден", L"Ошибка",  MB_OK | MB_ICONERROR);
         return FALSE;
@@ -3153,7 +3215,7 @@ BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd)
             INT count = sqlite3_column_int(stmt, 0);
             if (!count) 
             {
-                if (!getMsgFromServ(lSocket, count, id))
+                if (!getMsgFromServ(lSocket, count, idxM))
                 {
                     sqlite3_finalize(stmt);
                     return FALSE;
@@ -3167,7 +3229,7 @@ BOOL getLocalMSG(SOCKET lSocket, INT id, HWND hWnd)
             }
             else 
             {
-                if (!getLastMsgFromServ(lSocket, count, id))
+                if (!getLastMsgFromServ(lSocket, count, idxM))
                 {
                     sqlite3_finalize(stmt);
                     return FALSE;
@@ -3197,12 +3259,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     //WM_LBUTTONUP - оптравляет сообщение (срабатывает), и входит в WM_LBUTTONUP при отпускании
     //левой кнопки мыши во время клика;
     HWND wmId = (HWND)wParam;
-    int idx = SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0);
+    INT idx = SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0);
     //SendMessage(GetDlgItem(hWnd, define_hwnd), LB_GETCURSEL, 0, 0) -
     //позволяет получать id выбранного объекта из ListBox
     if (wmId == GetDlgItem(hWnd, IDM_MAIN_USER_LIST) && idx != -1)
-    //LBN_SELCHANGE - работает когда при выборе мышки мы нажимаем левую кнопку мышки
-        {
+    //LBN_SELCHANGE - работает когда при выборе мышки мы нажимаем левую кнопку 
+    {
         HMENU hMenu = CreatePopupMenu();
         AppendMenu(hMenu, MF_STRING, IDB_MODIFY_USER, L"Изменить");
         //AppendMenu - добавляет список popup menu новые слова
@@ -3223,25 +3285,31 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         switch (num)
         {
         case IDB_MODIFY_USER:
-             classModUserInfo(hWnd, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
+            classModUserInfo(hWnd, SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
              if (updateList(GetDlgItem(hWnd, IDM_MAIN_USER_LIST)) == 1)
              {
                 return 1;
              }
              break;
         case IDB_DELETE_USER:
-                deleteUser(SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
-                //SendMessage(GetDlgItem(hWnd, IDM_USER_LIST), LB_GETCURSEL, 0, 0) - конструкция 
-                //чтобы получить id/индекс выбранного пользователя
-                //LB_GETCURSEL - флаг на получение индекса пользователя из дескриптора и всё это
-                //выполняется через SendMessage работающий с системой Windows
-                if (updateList(GetDlgItem(hWnd, IDM_MAIN_USER_LIST)) == 1)
-                {
-                    return 1;
-                }
-            break;
+            deleteUser(SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
+            //SendMessage(GetDlgItem(hWnd, IDM_USER_LIST), LB_GETCURSEL, 0, 0) - конструкция 
+            //чтобы получить id/индекс выбранного пользователя
+            //LB_GETCURSEL - флаг на получение индекса пользователя из дескриптора и всё это
+            //выполняется через SendMessage работающий с системой Windows
+            if (updateList(GetDlgItem(hWnd, IDM_MAIN_USER_LIST)) == 1)
+            {
+                return 1;
             }
+            break;
         }
+    }
+    INT idx = SendMessage(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES), LB_GETCURSEL, 0, 0);
+    if (wmId == GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES) && idx != 0) 
+    {
+        removingMsg(listenSock, SendMessage(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES), LB_GETCURSEL, 0, 0), SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
+        //LB_GETCURSEL - возвращает индекс выбранного в данный момент элемента (если таковой имеется) в ListBox;
+    }
     }
     break;
     case WM_COMMAND:
