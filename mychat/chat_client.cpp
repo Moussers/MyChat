@@ -519,7 +519,6 @@ INT insertingIntoContact(HWND hWnd)
     {
         return 1;
     }
-    //wsprintfA - записывает в переменную идущую первым аргументом в формате ANSI.
     char *msg = NULL;
     try {
         //sqlite3_busy_timeout(db, 5000);
@@ -1254,9 +1253,9 @@ LRESULT CALLBACK UserWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPar
                 return 1;
             }
             break;
-        case IDB_CANCEL:
+        /*case IDB_CANCEL:
             SendMessage(hWnd, WM_CLOSE, 0, NULL);
-            break;
+            break;*/
         default:
             return DefWindowProc(hWnd, message, wParam, lParam);
         }
@@ -1824,12 +1823,15 @@ BOOL showMessages(HWND hwList)
     sqlite3_stmt* stmt;
     if(sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
     {
+        //MessageBox(NULL, L"Показ сообшений", L"ИНФО", MB_OK | MB_ICONERROR);
         INT nextRow = 0;
         while((nextRow = sqlite3_step(stmt)) == SQLITE_ROW)
         {
             const char* lstMsg = reinterpret_cast<const char*> (sqlite3_column_text(stmt, 0));
             //const char - неизменяемый текст (char массив), const показывает что строку нельзя поменять 
             //или перезаписать
+            //WCHAR buffer[1500]{};
+            /*wsprintf(buffer, L"%s\0", lstMsg);*/
             WCHAR wcLstMsg[SIZE]{};
             MultiByteToWideChar(codePage, 0, lstMsg, strlen(lstMsg)+1, wcLstMsg, SIZE);
             WCHAR toList[SIZE]{};
@@ -3151,10 +3153,15 @@ BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxU)
         if (nextRow == SQLITE_ROW) 
         {
             INT msgID = sqlite3_column_int(stmt,0);
-            wprintf(wcMsgID, L"%d\0", msgID);
+            wsprintf(wcMsgID, L"%d\0", msgID);
             WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID) + 1, chMsgID, SIZEID, NULL, NULL);
             strcpy_s(command, "SELECT user_id FROM users LIMIT 1 OFFSET ");
-            wprintf(wcUserID, idxU);
+            wsprintf(wcUserID, L"%d\0", idxU);
+            //wprinft - просто выводит сообщение в косноль, как cout\wcout
+            //wsprintf - преобразует число страку и пермещает в wide char массив, работая слева на право
+            //wsprintf - Записывает форматированные данные в указанный буфер. Все аргументы преобразуются и 
+            //копируются в выходной буфер в соответствии с соответствующей спецификацией формата в строке 
+            //формата.
             WideCharToMultiByte(codePage, 0, wcUserID, wcslen(wcUserID) + 1, chUserID, SIZEID, NULL, NULL);
             strcat_s(command, chUserID);
             if (sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
@@ -3179,7 +3186,7 @@ BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxU)
                         sqlite3_close(db);
                         return FALSE;
                     }
-                    recievedData(lSocket);
+                    //recievedData(lSocket);
                 }
             }
         }
@@ -3237,6 +3244,7 @@ BOOL getLocalMSG(SOCKET lSocket, INT idxM, HWND hWnd)
                 sqlite3_finalize(stmt);
                 sqlite3_close(db);
                 recievedData(lSocket);
+                //send(listenSock, "SHOW_MSG_NOW", 1024, NULL);
                 showMessages(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES));
             }
         }
@@ -3260,8 +3268,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     //левой кнопки мыши во время клика;
     HWND wmId = (HWND)wParam;
     INT idx = SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0);
-    //SendMessage(GetDlgItem(hWnd, define_hwnd), LB_GETCURSEL, 0, 0) -
-    //позволяет получать id выбранного объекта из ListBox
     if (wmId == GetDlgItem(hWnd, IDM_MAIN_USER_LIST) && idx != -1)
     //LBN_SELCHANGE - работает когда при выборе мышки мы нажимаем левую кнопку 
     {
@@ -3273,13 +3279,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         //uIDNewItem - id объекта
         //lpNewItem - название объекта
         AppendMenu(hMenu, MF_STRING, IDB_DELETE_USER, L"Удалить");
-        //TrackPopupMenu(hMenu, TPM_RIGHTALIGN, TPM_TOPALIGN, TPM_RETURNCMD, TPM_LEFTBUTTON, TPM_VERPOSANIMATION,  );
         POINT pos;
         GetCursorPos(&pos);
         //GetCursorPos - сохраняет положение мышки и сохраняет данные в объекте структуры POINT
         SetForegroundWindow(hWnd);
-        //SetForegroundWindow - выводит окно POOPUP на передний план
-        INT num = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD, pos.x, pos.y, 0, hWnd, NULL);
+        //SetForegroundWindow - выводит окно POPUP на передний план
+        UINT num = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD, pos.x, pos.y, 0, hWnd, NULL);
         //TrackPopupMenu - отображает контекстное POPUP меню 
         //TPM_RETURNCMD - вернуть выбранный номер
         switch (num)
@@ -3304,11 +3309,25 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             break;
         }
     }
-    INT idx = SendMessage(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES), LB_GETCURSEL, 0, 0);
-    if (wmId == GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES) && idx != 0) 
+    idx = SendMessage(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES), LB_GETCURSEL, 0, 0);
+    //LB_GETCURSEL - возвращает индекс выбранного в данный момент элемента (если таковой имеется) в ListBox;
+    if (wmId == GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES) && idx != -1) 
     {
-        removingMsg(listenSock, SendMessage(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES), LB_GETCURSEL, 0, 0), SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
-        //LB_GETCURSEL - возвращает индекс выбранного в данный момент элемента (если таковой имеется) в ListBox;
+        HMENU hMenu = CreatePopupMenu();
+        AppendMenu(hMenu, MF_STRING, IDB_MODIFY_MESSAGE, L"Изменить");
+        AppendMenu(hMenu, MF_STRING, IDB_REMOVE_MESSAGE, L"Удалить");
+        POINT pos;
+        GetCursorPos(&pos);
+        SetForegroundWindow(hWnd);
+        UINT num = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD | TPM_RIGHTBUTTON, pos.x, pos.y, 0, hWnd, NULL);
+        switch (num) 
+        {
+        case IDB_MODIFY_MESSAGE:
+            break;
+        case IDB_REMOVE_MESSAGE:
+            removingMsg(listenSock, SendMessage(GetDlgItem(hWnd, IDM_MAIN_LIST_OF_MESSAGES), LB_GETCURSEL, 0, 0), SendMessage(GetDlgItem(hWnd, IDM_MAIN_USER_LIST), LB_GETCURSEL, 0, 0));
+            break;
+        }
     }
     }
     break;

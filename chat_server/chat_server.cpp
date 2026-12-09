@@ -58,7 +58,7 @@ CONST WCHAR MAIN_CLASS_NAME[] = L"MainClassWIND";
 //содержит адрес начала кода программы в ее адресном пространстве. Дескриптор 
 //hInstance чаще всего требуется функциям, работающим с ресурсами программы;
 enum ActionsAtServer {VERIFICATION_DATA = 0, REGISTRATION = 1, AUTHORIZATION = 2, CHECKING_CONTACT_DATA = 3, 
-    SENDING_A_MESSAGE = 4, GET_MESSAGES = 5, GET_LAST_MESSAGE = 6};
+    SENDING_A_MESSAGE = 4, GET_MESSAGES = 5, GET_LAST_MESSAGE = 6, REMOVE_MESSAGE = 7};
 SOCKET listenSocket = INVALID_SOCKET; 
 bool listenNewClient = false;
 bool serverIsReady = false;
@@ -862,6 +862,10 @@ int getUrl(CHAR* recvBuf)
     {
         return 6;
     }
+    if (!strcmp(command, "REMOVE_MESSAGE")) 
+    {
+        return 7;
+    }
     return -1;
 }
 
@@ -1099,6 +1103,16 @@ INT64 getNumPhoneByID(std::string userID)
     delete res;
     return numberPhone;
 }
+bool removingMessage(CHAR *recievedData) 
+{
+    if (connection->isClosed()) 
+    {
+        mysqlConnect();
+    }
+    const int SIZEID = 512;
+    char chMSGID[SIZEID]{};
+    return true;
+}
 
 bool getLastMessage(SOCKET* lSocket , CHAR* recievedData) 
 {
@@ -1176,6 +1190,7 @@ bool getLastMessage(SOCKET* lSocket , CHAR* recievedData)
                 return false;
             }
             delete stmt;
+            connection->close();
             return true;
         }
     }
@@ -1394,6 +1409,11 @@ int clientManagement(SOCKET* clientSocket)
                 case GET_LAST_MESSAGE: 
                 {
                     getLastMessage(clientSocket, recvBuf);
+                }
+                break;
+                case REMOVE_MESSAGE: 
+                {
+                    //MessageBox(NULL, L"Ошибка при удалении сообщения", L"Ошибка", MB_OK | MB_ICONERROR);
                 }
                 break;
                 default:
