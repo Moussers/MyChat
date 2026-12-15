@@ -260,7 +260,7 @@ int checkTables(HWND log)
         int count = res->getInt(1);     /*1 - выбрать из первой колонки количество таблиц*/
         if (!count)
         {
-            appendToLog(log, L"Таблица группа не была создана! Создаём новую таблицу.");
+            appendToLog(log, L"Таблица группа не была найдена! Создаём таблицу.");
             std::string createGroups = "CREATE TABLE `groups` ("
                 "group_id INT AUTO_INCREMENT PRIMARY KEY NOT NULL,"
                 "group_name TEXT NOT NULL);";
@@ -282,7 +282,7 @@ int checkTables(HWND log)
         count = res->getInt(1);
         if (!count)
         {
-            appendToLog(logHWND, L"Таблица пользователей не создана. Создаём новую таблицу.");
+            appendToLog(logHWND, L"Таблица пользователей не была найдена. Создаём таблицу.");
             std::string createUsers = "Create TABLE `users`("
                 "user_id INT PRIMARY KEY NOT NULL,"
                 "first_name varchar(256) NOT NULL,"
@@ -310,7 +310,7 @@ int checkTables(HWND log)
         count = res->getInt(1);
         if (!count)
         {
-            appendToLog(logHWND, L"Таблица сообщений не была создана! Создаём новую таблицу.");
+            appendToLog(logHWND, L"Таблица сообщений не была найдена! Создаём таблицу.");
             std::string createMessages = "Create TABLE `messages`("
                 "message_id INT PRIMARY KEY NOT NULL,"
                 "text_field TEXT NOT NULL,"
@@ -318,6 +318,7 @@ int checkTables(HWND log)
                 "sender INT,"
                 "`group` INT,"
                 "recipient INT,"
+                "sending_time DATETIME NOT NULL,"
                 "message_is_removed BOOL,"
                 "FOREIGN KEY (sender) REFERENCES `users`(user_id),"
                 "FOREIGN KEY (recipient) REFERENCES users(user_id),"
@@ -1110,7 +1111,13 @@ bool removingMessage(CHAR *recievedData)
         mysqlConnect();
     }
     const int SIZEID = 512;
-    char chMSGID[SIZEID]{};
+    char chUserID[SIZEID]{};
+    char chMsgID[SIZEID]{};
+    int i = 0;
+    int k = 0;
+    getSubDataFromStr(recievedData, chUserID, i, k);
+    getSubDataFromStr(recievedData, chMsgID, i, k);
+
     return true;
 }
 
@@ -1413,7 +1420,7 @@ int clientManagement(SOCKET* clientSocket)
                 break;
                 case REMOVE_MESSAGE: 
                 {
-                    //MessageBox(NULL, L"Ошибка при удалении сообщения", L"Ошибка", MB_OK | MB_ICONERROR);
+                    removingMessage(recvBuf);
                 }
                 break;
                 default:
