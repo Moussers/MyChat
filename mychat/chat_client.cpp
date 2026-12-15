@@ -14,10 +14,11 @@
 #include "PositionsButtonsAndWindows.h"
 #include <WrittingDownLog.h>
 #include <CleaningMemory.h>
-#include "UserInfo.h"
+#include "ClientClasses.h"
 #include "ListOfMonths.h"
 #include <string>
 #include <cstdlib>
+#include <time.h>
 #define PORT "4000"
 
 //winUI3
@@ -61,8 +62,8 @@ CHAR* checkPlusInPhone(const char* numPhone);
 BOOL insertMainUser();
 BOOL checkingData(CHAR* chDay, CHAR* chMonth);
 
-UserInfo userInfo;
-Sender sender;
+clientClasses::UserInfo userInfo;
+clientClasses::Sender sender;
 INT authorizationForm();
 INT insertingIntoContact(HWND hwnd);
 INT checkExistsNumPhone(HWND hWnd);
@@ -1400,6 +1401,7 @@ INT checkTables()
                     "sender INT,"
                     "`group` INT,"
                     "recipient INT,"
+                    "sending_time INT,"
                     "FOREIGN KEY (sender) REFERENCES contacts(contact_id),"
                     "FOREIGN KEY (recipient) REFERENCES users(user_id),"
                     "FOREIGN KEY (`group`) REFERENCES groups(group_id));";
@@ -1823,15 +1825,12 @@ BOOL showMessages(HWND hwList)
     sqlite3_stmt* stmt;
     if(sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
     {
-        //MessageBox(NULL, L"Показ сообшений", L"ИНФО", MB_OK | MB_ICONERROR);
         INT nextRow = 0;
         while((nextRow = sqlite3_step(stmt)) == SQLITE_ROW)
         {
             const char* lstMsg = reinterpret_cast<const char*> (sqlite3_column_text(stmt, 0));
             //const char - неизменяемый текст (char массив), const показывает что строку нельзя поменять 
             //или перезаписать
-            //WCHAR buffer[1500]{};
-            /*wsprintf(buffer, L"%s\0", lstMsg);*/
             WCHAR wcLstMsg[SIZE]{};
             MultiByteToWideChar(codePage, 0, lstMsg, strlen(lstMsg)+1, wcLstMsg, SIZE);
             WCHAR toList[SIZE]{};
@@ -2925,7 +2924,6 @@ BOOL insertMainUser()
         return FALSE;
     }
 }
-
 LRESULT CALLBACK WndAuthorizationForm(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 {
     switch (message) 
@@ -3053,18 +3051,72 @@ INT sendMesToServ(HWND hWnd, INT id)
     WCHAR wcSenderPhone[SIZE]{};
     CHAR chMesAsStr[SIZE]{};
     CHAR chId[SIZEID]{};
-    CHAR chSenderPhone[SIZE]{};
     CHAR chRecipientPhone[SIZE]{};
+    CHAR chSenderPhone[SIZE]{};
+    WCHAR wcSeconds[SIZE];
+    WCHAR wcMinutes[SIZE]{};
+    WCHAR wcHours[SIZE]{};
+    WCHAR wcDayOfTheMonths[SIZE]{};
+    WCHAR wcMonths[SIZE]{};
+    WCHAR wcYears[SIZE]{};
+    CHAR chSeconds[SIZE]{};
+    CHAR chMinutes[SIZE]{};
+    CHAR chHours[SIZE]{};
+    CHAR chDayOfTheMonths[SIZE]{};
+    CHAR chMonths[SIZE]{};
+    CHAR chYears[SIZE]{};
+    CHAR mes[SIZE]{};
+    time_t pTime;
+    //time_t - это INT64
+    time(&pTime);
+    struct tm* mesTime = new struct tm;
+    localtime_s(mesTime, &pTime);
+    //Функция localtime() возвращает указатель на структуру типа tm, содержащую время в разделенной 
+    //на компоненты форме. Время представлено как местное.
+    //Функция localtime_s преобразует значение времени, хранящееся в time_t и сохраняет его в структуре tm.
+    INT seconds = mesTime->tm_sec;
+    INT minutes = mesTime->tm_min;
+    INT hours = mesTime->tm_hour;
+    INT dayOfTheMonth = mesTime->tm_mday;
+    INT months = mesTime->tm_mon;
+    INT years = mesTime->tm_year + 1900;
+    //Метод tm_year отсчитывает время от 1900 года.
+    wsprintf(wcSeconds, L"%d\0", seconds);
+    wsprintf(wcMinutes, L"%d\0", minutes);
+    wsprintf(wcHours, L"%d\0", hours);
+    wsprintf(wcDayOfTheMonths, L"%d\0", dayOfTheMonth);
+    wsprintf(wcMonths, L"%d\0", months);
+    wsprintf(wcYears, L"%d\0", years);
+    WideCharToMultiByte(codePage, 0, wcSeconds, wcslen(wcSeconds) + 1, chSeconds, SIZE, NULL, NULL);
+    WideCharToMultiByte(codePage, 0, wcMinutes, wcslen(wcMinutes) + 1, chMinutes, SIZE, NULL, NULL);
+    WideCharToMultiByte(codePage, 0, wcHours, wcslen(wcHours) + 1, chHours, SIZE, NULL, NULL);
+    WideCharToMultiByte(codePage, 0, wcDayOfTheMonths, wcslen(wcDayOfTheMonths) + 1, chDayOfTheMonths, SIZE, NULL, NULL);
+    WideCharToMultiByte(codePage, 0, wcMonths, wcslen(wcMonths) + 1, chMonths, SIZE, NULL, NULL);
+    WideCharToMultiByte(codePage, 0, wcYears, wcslen(wcYears) + 1, chYears, SIZE, NULL, NULL);
     GetWindowText(GetDlgItem(hWnd, IDR_SEDNDING_MES_FIELD), wcMesAsStr, SIZE);
     WideCharToMultiByte(codePage, 0, wcMesAsStr, wcslen(wcMesAsStr) + 1, chMesAsStr, SIZE, NULL, NULL);
-    strcat_s(chMesAsStr, ";");
+    strcat_s(mes, chYears);
+    strcat_s(mes, "-");
+    strcat_s(mes, chMonths);
+    strcat_s(mes, "-");
+    strcat_s(mes, chDayOfTheMonths);
+    strcat_s(mes, "|");
+    strcat_s(mes, chHours);
+    strcat_s(mes, ":");
+    strcat_s(mes, chMinutes);
+    strcat_s(mes, ":");
+    strcat_s(mes, chSeconds);
+    strcat_s(mes, ";");
+    strcat_s(mes, chMesAsStr);
+    strcat_s(mes, ";");
     strcpy_s(chRecipientPhone, getNumPhoneByID(id));
     strcpy_s(chSenderPhone, userInfo.numberPhone());
-    strcat_s(chMesAsStr, chSenderPhone);
-    strcat_s(chMesAsStr, ";");
-    strcat_s(chMesAsStr, chRecipientPhone);
-    strcat_s(chMesAsStr, "/SEND_MESSAGE");
-    INT iResult = send(listenSock, chMesAsStr, strlen(chMesAsStr) + 1, 0);
+    strcat_s(mes, chSenderPhone);
+    strcat_s(mes, ";");
+    strcat_s(mes, chRecipientPhone);
+    strcat_s(mes, "/SEND_MESSAGE");
+    INT iResult = send(listenSock, mes, strlen(mes) + 1, 0);
+    delete mesTime;
     if (iResult == INVALID_SOCKET)
     {
         MessageBox(NULL, L"Ошибка отправки сообщения от\nпользователя на сервер", L"Ошибка", MB_OK | MB_ICONERROR);
@@ -3126,7 +3178,19 @@ BOOL getMsgFromServ(SOCKET lSocket, INT msgID, INT userID)
     }
     return TRUE;
 }
-BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxU) 
+//hashFuntcion for creation a password
+//INT hashFunc(const char* str, INT length) 
+//{
+//    INT hash = 5381;
+//    for (INT i = 0; str[i] != '\0'; i++) 
+//    {
+//        hash = hash + (hash << 4) + (int)str[i];
+//    }
+//
+//    return hash;
+//}
+
+BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxUC) 
 {
     sqlite3* db;
     INT res = sqlite3_open("DatabaseMessanger.db", &db);
@@ -3140,9 +3204,9 @@ BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxU)
     CONST INT SIZEID = 512;
     sqlite3_stmt* stmt;
     WCHAR wcMsgID[SIZEID]{};
-    WCHAR wcUserID[SIZEID]{};
-    CHAR chUserID[SIZEID]{};
+    CHAR chSenderPhone[SIZEID]{};
     CHAR chMsgID[SIZEID]{};
+    CHAR arrStr[SIZE]{};
     CHAR command[SIZE] = "SELECT message_id FROM messages LIMIT 1 OFFSET ";
     wsprintf(wcMsgID, L"%d\0", idxM);
     WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID) + 1, chMsgID, SIZEID, NULL, NULL);
@@ -3150,36 +3214,45 @@ BOOL removingMsg(SOCKET lSocket, INT idxM, INT idxU)
     if (sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
     {
         INT nextRow = sqlite3_step(stmt);
-        if (nextRow == SQLITE_ROW) 
+        if (nextRow == SQLITE_ROW)
         {
-            INT msgID = sqlite3_column_int(stmt,0);
+            INT msgID = sqlite3_column_int(stmt, 0);
             wsprintf(wcMsgID, L"%d\0", msgID);
-            WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID) + 1, chMsgID, SIZEID, NULL, NULL);
-            strcpy_s(command, "SELECT user_id FROM users LIMIT 1 OFFSET ");
-            wsprintf(wcUserID, L"%d\0", idxU);
             //wprinft - просто выводит сообщение в косноль, как cout\wcout
             //wsprintf - преобразует число страку и пермещает в wide char массив, работая слева на право
             //wsprintf - Записывает форматированные данные в указанный буфер. Все аргументы преобразуются и 
             //копируются в выходной буфер в соответствии с соответствующей спецификацией формата в строке 
             //формата.
-            WideCharToMultiByte(codePage, 0, wcUserID, wcslen(wcUserID) + 1, chUserID, SIZEID, NULL, NULL);
-            strcat_s(command, chUserID);
-            if (sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK) 
+            WideCharToMultiByte(codePage, 0, wcMsgID, wcslen(wcMsgID) + 1, chMsgID, SIZEID, NULL, NULL);
+            strcpy_s(chSenderPhone, getNumPhoneByID(idxUC));
+            strcpy_s(command, "SELECT text_field FROM messages AS m INNER JOIN users AS u ON m.sender = u.user_id WHERE u.phone = ");
+            strcat_s(command, chSenderPhone);
+            if (sqlite3_prepare_v2(db, command, -1, &stmt, NULL) == SQLITE_OK)
             {
                 nextRow = sqlite3_step(stmt);
-                if (nextRow == SQLITE_ROW) 
+                if (nextRow == SQLITE_ROW)
                 {
-                    INT userID = sqlite3_column_int(stmt, 0);
-                    wsprintf(wcUserID, L"%d\0", userID);
-                    WideCharToMultiByte(codePage, 0, wcUserID, wcslen(wcUserID) + 1, chUserID, SIZEID, NULL, NULL);
+                    while (nextRow = (sqlite3_step(stmt)) == SQLITE_ROW)
+                    {
+                        const char* mes = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+                        //sqlite3_column_text: возвращает строку TEXT в кодировке UTF-8
+                        //UTF8 - char строка
+                        strcat_s(arrStr, mes);
+                        INT len = strlen(arrStr);
+                        if (arrStr[len - 1] != ';')
+                        {
+                            strcat_s(arrStr, ";");
+                        }
+                        
+                    }
                     CHAR request[SIZE]{};
-                    strcpy_s(request, chUserID);
+                    strcpy_s(request, chSenderPhone);
                     strcat_s(request, ";");
                     strcat_s(request, chMsgID);
                     strcat_s(request, ";");
                     strcat_s(request, "/REMOVE_MESSAGE");
                     INT iResult = send(lSocket, request, strlen(request) + 1, NULL);
-                    if (iResult == INVALID_SOCKET) 
+                    if (iResult == INVALID_SOCKET)
                     {
                         MessageBox(NULL, L"Ошибка отправки запроса на\nудаление сообщения!", L"Ошибка", MB_OK | MB_ICONERROR);
                         sqlite3_finalize(stmt);

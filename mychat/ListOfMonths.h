@@ -1,5 +1,6 @@
 #pragma once
 
+//Names of the months
 #define JANUARY 1
 #define FEBRUARY 2
 #define MARCH 3
@@ -12,4 +13,3 @@
 #define OCTOBER 10
 #define NOVEMBER 11
 #define DECEMBER 12
-

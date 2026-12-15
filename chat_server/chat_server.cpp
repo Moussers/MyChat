@@ -66,10 +66,119 @@ bool login = false;
 int codePage = 1251;
 WSADATA wsaData;
 //Структура WSADATA содержит информацию о реализации Windows Sockets.
-struct addrinfo* result, * ptr, hints;
+struct addrinfo* result, *ptr, hints;
 //Инициализиция WinSOCK через функцию WSAStartup
 //hints - для сети
 
+class Message 
+{
+private:
+    std::string m_message;
+    signed __int64 m_recipient;
+    signed __int64 m_sender;
+public:
+    void setMessage(std::string uMessage);
+    std::string message();
+    void setRecipPhone(signed __int64 recipPhone);
+    signed __int64 recipientPhone();
+    void setSenderPhone(signed __int64 senderPhone);
+    signed __int64 senderPhone();
+};
+void Message::setMessage(std::string uMessage) 
+{
+    m_message = uMessage;
+}
+std::string Message::message() 
+{
+    return m_message;
+}
+void Message::setRecipPhone(signed __int64 recipPhone) 
+{
+    m_recipient = recipPhone;
+}
+signed __int64 Message::recipientPhone() 
+{
+    return m_recipient;
+}
+void Message::setSenderPhone(signed __int64 senderPhone) 
+{
+    m_sender = senderPhone;
+}
+signed __int64 Message::senderPhone() 
+{
+    return m_sender;
+}
+class UserDate
+{
+private:
+    int m_years;
+    int m_months;
+    int m_days;
+    int m_hours;
+    int m_minutes;
+    int m_seconds;
+public:
+    void setSeconds(int uSeconds);
+    int seconds();
+    void setMinutes(int uMinutes);
+    int minutes();
+    void setHours(int uHours);
+    int hours();
+    void setDays(int uDays);
+    int days();
+    void setMonths(int uMonths);
+    int months();
+    void setYears(int uYears);
+    int years();
+};
+void UserDate::setSeconds(int uSeconds) 
+{
+    m_seconds = uSeconds;
+}
+int UserDate::seconds() 
+{
+    return m_seconds;
+}
+void UserDate::setMinutes(int uMinutes) 
+{
+    m_minutes = uMinutes;
+}
+int UserDate::minutes() 
+{
+    return m_minutes;
+}
+void UserDate::setHours(int uHours) 
+{
+    m_hours = uHours;
+}
+int UserDate::hours() 
+{
+    return m_hours;
+}
+void UserDate::setDays(int uDays) 
+{
+    m_days = uDays;
+}
+int UserDate::days() 
+{
+    return m_days;
+}
+void UserDate::setMonths(int uMonths) 
+{
+    m_months = uMonths;
+}
+int UserDate::months() 
+{
+    return m_months;
+}
+void UserDate::setYears(int uYears) 
+{
+    m_years = uYears;
+}
+int UserDate::years() 
+{
+    return m_years;
+}
 HWND logHWND;
 sql::Connection* connection;
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmd)
@@ -260,7 +369,7 @@ int checkTables(HWND log)
         int count = res->getInt(1);     /*1 - выбрать из первой колонки количество таблиц*/
         if (!count)
         {
-            appendToLog(log, L"Таблица группа не была создана! Создаём новую таблицу.");
+            appendToLog(log, L"Таблица группа не была найдена! Создаём таблицу.");
             std::string createGroups = "CREATE TABLE `groups` ("
                 "group_id INT AUTO_INCREMENT PRIMARY KEY NOT NULL,"
                 "group_name TEXT NOT NULL);";
@@ -282,7 +391,7 @@ int checkTables(HWND log)
         count = res->getInt(1);
         if (!count)
         {
-            appendToLog(logHWND, L"Таблица пользователей не создана. Создаём новую таблицу.");
+            appendToLog(logHWND, L"Таблица пользователей не была найдена. Создаём таблицу.");
             std::string createUsers = "Create TABLE `users`("
                 "user_id INT PRIMARY KEY NOT NULL,"
                 "first_name varchar(256) NOT NULL,"
@@ -310,7 +419,7 @@ int checkTables(HWND log)
         count = res->getInt(1);
         if (!count)
         {
-            appendToLog(logHWND, L"Таблица сообщений не была создана! Создаём новую таблицу.");
+            appendToLog(logHWND, L"Таблица сообщений не была найдена! Создаём таблицу.");
             std::string createMessages = "Create TABLE `messages`("
                 "message_id INT PRIMARY KEY NOT NULL,"
                 "text_field TEXT NOT NULL,"
@@ -318,6 +427,7 @@ int checkTables(HWND log)
                 "sender INT,"
                 "`group` INT,"
                 "recipient INT,"
+                "sending_time DATETIME NOT NULL,"
                 "message_is_removed BOOL,"
                 "FOREIGN KEY (sender) REFERENCES `users`(user_id),"
                 "FOREIGN KEY (recipient) REFERENCES users(user_id),"
@@ -1046,15 +1156,6 @@ bool checkRegEntry(SOCKET* clientSocket, CHAR* recvBuf)
     getSubDataFromWCStr(i, k, wcBuf, wcDay);
     getSubDataFromWCStr(i, k, wcBuf, wcMonth);
     getSubDataFromWCStr(i, k, wcBuf, wcYear);
-    //if (checkExistPhone(wcNumPhone) || checkExistEmail(wcEmail))
-    //{
-    //    strcpy_s(status, SIZE, "EXIST");
-    //    int res = strlen(status);
-    //    status[res] = '\0';
-    //    sendDataByReg(clientSocket, wcNumPhone, wcEmail, wcFirstName, status);
-    //}
-    //else
-    //{
     if (insertingIntoUser(wcNumPhone, wcFirstName, wcLastName,  wcEmail, wcDay, wcMonth, wcYear))
     {
         strcpy_s(status, SIZE, "CREATED");
@@ -1066,13 +1167,13 @@ bool checkRegEntry(SOCKET* clientSocket, CHAR* recvBuf)
     return true;
 }
 
-bool getSubDataFromStr(CHAR* source, CHAR* dest, int& indexI, int& indexK) 
+bool getSubDataFromStr(char* source, char* dest, int& indexI, int& indexK) 
 {
     if (!strcmp(source, "")) 
     {
         return false;
     }
-    while (source[indexI] != ';' && source[indexI] != '/0' && source[indexI] != '/')
+    while (source[indexI] != ';' && source[indexI] != '/0' && source[indexI] != '/' && source[indexI] != '|')
     {
         dest[indexK] = source[indexI];
         indexI++;
@@ -1110,7 +1211,12 @@ bool removingMessage(CHAR *recievedData)
         mysqlConnect();
     }
     const int SIZEID = 512;
-    char chMSGID[SIZEID]{};
+    char chUserID[SIZEID]{};
+    char chMsgID[SIZEID]{};
+    int i = 0;
+    int k = 0;
+    getSubDataFromStr(recievedData, chUserID, i, k);
+    getSubDataFromStr(recievedData, chMsgID, i, k);
     return true;
 }
 
@@ -1334,6 +1440,24 @@ bool checkData(SOCKET* clientSocket, CHAR* recvBuf)
     }
     return true;
 }
+bool getDataFromMes(SOCKET* lSocket, CHAR* recvBuf) 
+{
+    const int SIZE = 2000;
+    const int PHONESIZE = 512;
+    int i = 0;
+    int k = 0;
+    char mesTime[SIZE]{};
+    char mesDate[SIZE]{};
+    char message[SIZE]{};
+    char recipNumPhone[SIZE]{};
+    char sendNumPhone[SIZE]{};
+    getSubDataFromStr(recvBuf, mesTime, i, k);
+    getSubDataFromStr(recvBuf, mesDate, i, k);
+    getSubDataFromStr(recvBuf, message, i, k);
+    getSubDataFromStr(recvBuf, sendNumPhone, i, k);
+    getSubDataFromStr(recvBuf, recipNumPhone, i, k);
+    return true;
+}
 
 int clientManagement(SOCKET* clientSocket) 
 {
@@ -1388,17 +1512,8 @@ int clientManagement(SOCKET* clientSocket)
                 break;
                 case SENDING_A_MESSAGE: 
                 {
-                    CONST INT SIZE = 2000;
-                    CONST INT PHONESIZE = 512;
-                    int i = 0;
-                    int k = 0;
-                    CHAR message[SIZE]{};
-                    CHAR recipNumPhone[SIZE]{};
-                    CHAR sendNumPhone[SIZE]{};
-                    getSubDataFromStr(recvBuf, message, i, k);
-                    getSubDataFromStr(recvBuf, sendNumPhone, i, k);
-                    getSubDataFromStr(recvBuf, recipNumPhone, i, k);
-                    insertingIntoMessage(clientSocket, message, sendNumPhone, recipNumPhone);
+                    getDataFromMes(clientSocket, recvBuf);
+                    //insertingIntoMessage(clientSocket, message, sendNumPhone, recipNumPhone);
                 }
                 break;
                 case GET_MESSAGES: 
@@ -1413,7 +1528,7 @@ int clientManagement(SOCKET* clientSocket)
                 break;
                 case REMOVE_MESSAGE: 
                 {
-                    //MessageBox(NULL, L"Ошибка при удалении сообщения", L"Ошибка", MB_OK | MB_ICONERROR);
+                    removingMessage(recvBuf);
                 }
                 break;
                 default:

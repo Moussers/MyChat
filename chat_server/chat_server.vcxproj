@@ -138,6 +138,7 @@
     <ClInclude Include="..\..\..\..\Downloads\sqlite-amalgamation-3510300\sqlite-amalgamation-3510300\sqlite3.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="ServerClasses.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="chat_server.rc" />

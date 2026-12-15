@@ -36,7 +36,7 @@
     <ClInclude Include="PositionsButtonsAndWindows.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
-    <ClInclude Include="UserInfo.h">
+    <ClInclude Include="ClientClasses.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
     <ClInclude Include="ListOfMonths.h">
@@ -47,7 +47,7 @@
     <ClCompile Include="chat_client.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
-    <ClCompile Include="UserInfo.cpp">
+    <ClCompile Include="ClinetClasses.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
   </ItemGroup>
