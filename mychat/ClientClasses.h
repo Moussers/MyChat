@@ -1,8 +1,8 @@
 #pragma once
 #include "framework.h"
-#ifndef _CLIENT_CLASSES_INFO_
+#ifndef _CLIENT_CLASSES_
 // ifndef - if no define
-#define _CLIENT_CLASSES_INFO_
+#define _CLIENT_CLASSES_
 CONST INT arraySize = 2000;
 namespace clientClasses
 {

@@ -2,6 +2,7 @@
 #include "resource.h"
 #include <WrittingDownLog.h>
 #include <CleaningMemory.h>
+#include "ServerClasses.h"
 #define SQL_SERVER_PASSWORD			"cat3O4E&" 
 
 #pragma comment(lib, "wsock32.lib")
@@ -28,6 +29,8 @@
 #define PORT "4000"
 #define MAX_CONNECTIONS 100
 
+serverClasses::Message;
+serverClasses::UserDate;
 void startServer(HWND log);
 void appendToLog(HWND log, CONST WCHAR* message);
 void listenClient();
@@ -70,115 +73,6 @@ struct addrinfo* result, *ptr, hints;
 //Инициализиция WinSOCK через функцию WSAStartup
 //hints - для сети
 
-class Message 
-{
-private:
-    std::string m_message;
-    signed __int64 m_recipient;
-    signed __int64 m_sender;
-public:
-    void setMessage(std::string uMessage);
-    std::string message();
-    void setRecipPhone(signed __int64 recipPhone);
-    signed __int64 recipientPhone();
-    void setSenderPhone(signed __int64 senderPhone);
-    signed __int64 senderPhone();
-};
-void Message::setMessage(std::string uMessage) 
-{
-    m_message = uMessage;
-}
-std::string Message::message() 
-{
-    return m_message;
-}
-void Message::setRecipPhone(signed __int64 recipPhone) 
-{
-    m_recipient = recipPhone;
-}
-signed __int64 Message::recipientPhone() 
-{
-    return m_recipient;
-}
-void Message::setSenderPhone(signed __int64 senderPhone) 
-{
-    m_sender = senderPhone;
-}
-signed __int64 Message::senderPhone() 
-{
-    return m_sender;
-}
-class UserDate
-{
-private:
-    int m_years;
-    int m_months;
-    int m_days;
-    int m_hours;
-    int m_minutes;
-    int m_seconds;
-public:
-    void setSeconds(int uSeconds);
-    int seconds();
-    void setMinutes(int uMinutes);
-    int minutes();
-    void setHours(int uHours);
-    int hours();
-    void setDays(int uDays);
-    int days();
-    void setMonths(int uMonths);
-    int months();
-    void setYears(int uYears);
-    int years();
-};
-void UserDate::setSeconds(int uSeconds) 
-{
-    m_seconds = uSeconds;
-}
-int UserDate::seconds() 
-{
-    return m_seconds;
-}
-void UserDate::setMinutes(int uMinutes) 
-{
-    m_minutes = uMinutes;
-}
-int UserDate::minutes() 
-{
-    return m_minutes;
-}
-void UserDate::setHours(int uHours) 
-{
-    m_hours = uHours;
-}
-int UserDate::hours() 
-{
-    return m_hours;
-}
-void UserDate::setDays(int uDays) 
-{
-    m_days = uDays;
-}
-int UserDate::days() 
-{
-    return m_days;
-}
-void UserDate::setMonths(int uMonths) 
-{
-    m_months = uMonths;
-}
-int UserDate::months() 
-{
-    return m_months;
-}
-void UserDate::setYears(int uYears) 
-{
-    m_years = uYears;
-}
-int UserDate::years() 
-{
-    return m_years;
-}
 HWND logHWND;
 sql::Connection* connection;
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmd)
@@ -1440,6 +1334,15 @@ bool checkData(SOCKET* clientSocket, CHAR* recvBuf)
     }
     return true;
 }
+bool parsingTime(CHAR* mesTime, serverClasses::UserDate* userDate) 
+{
+
+}
+bool parsingDate() 
+{
+
+}
+
 bool getDataFromMes(SOCKET* lSocket, CHAR* recvBuf) 
 {
     const int SIZE = 2000;
